@@ -1,7 +1,8 @@
-from typing import Annotated
-import secrets
+from typing import Annotated, Any
+import secrets, uuid
+from time import time
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header, Response, Cookie
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 
@@ -22,13 +23,30 @@ def basic_auth_credentials(
 
 usernames_to_passwords = {
     "admin": "admin",
-    "john pork": "pork"
+    "john pork": " pork"
 }
+
+static_auth_token_to_username = {
+    "7cb1b14859608e365d60acbae15": "admin",
+    "1968848429122299f1e807265fed478c41056": " john pork"
+}
+
+
+def get_username_by_static_auth_token(
+        static_token: str = Header(alias="x-static-auth-token")
+) -> str:
+    if username := static_auth_token_to_username.get(static_token):
+        return username
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="token invalid"
+    )
+
 
 
 def get_auth_username(
         credentials: Annotated[HTTPBasicCredentials, Depends(security)]
-):
+) -> str:
     unauthed_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid username or password",
@@ -47,8 +65,6 @@ def get_auth_username(
     return credentials.username
 
 
-
-
 @router.get("/basic-auth-username/")
 def basic_auth_credentials(
     auth_username: str = Depends(get_auth_username)
@@ -57,3 +73,76 @@ def basic_auth_credentials(
         "messafe": f"Hi, {auth_username}!",
         "username": auth_username,
     }
+
+
+@router.get("/some-http-auth/")
+def auth_some_http_header(
+    username: str = Depends(get_username_by_static_auth_token)
+):
+    return {
+        "messafe": f"Hi, {username}!",
+        "username": username,
+    }
+
+
+COOKIES: dict[str, dict[str, Any]] = {}
+COOKIE_SESSION_ID_KEY = "web-app-session-id"
+
+
+def genereate_session_id() -> str:
+    return uuid.uuid4().hex
+
+
+def get_session_data(
+        session_id: str = Cookie(alias=COOKIE_SESSION_ID_KEY),
+):
+    if session_id not in COOKIES:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="not authenticated"
+        )
+    return COOKIES[session_id]
+
+
+@router.post("/login-cookie/")
+def auth_login_set_cookie(
+    response: Response,
+    auth_username: str = Depends(get_username_by_static_auth_token)
+):
+    session_id = genereate_session_id()
+    COOKIES[session_id] = {
+        "username": auth_username,
+        "login_at": int(time())
+
+    }
+    response.set_cookie(COOKIE_SESSION_ID_KEY, session_id)
+    return {"result": "ok"}
+
+
+@router.get("/check-cookie/")
+def auth_check_cookie(
+    user_session_data: dict = Depends(get_session_data)
+):
+    username = user_session_data["username"]
+    return{
+        "message": f"Hello {username}!"
+        **user_session_data,
+    }
+
+
+@router.get("/logout-cookie/")
+def demo_auth_check_cookie(
+    response: Response,
+    session_id: str = Cookie(alias=COOKIE_SESSION_ID_KEY),
+    user_session_data: dict = Depends(get_session_data)
+):
+    COOKIES.pop(session_id)
+    response.delete_cookie(COOKIE_SESSION_ID_KEY)
+    username = user_session_data["username"]
+    return{
+        "message": f"Bye, {username}!"
+    }
+
+
+
+#https://github.com/mahenzon/micro-shop/tree/f328f4392fcc76fcccf4b7d5eabf31925242036b
