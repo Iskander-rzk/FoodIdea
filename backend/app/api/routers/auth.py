@@ -1,16 +1,51 @@
-from typing import Annotated, Any
-import secrets, uuid
-from time import time
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
-from fastapi import APIRouter, Depends, HTTPException, status, Header, Response, Cookie
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from app.api.schemas.auth import get_username_by_static_auth_token, get_auth_username, genereate_session_id, get_session_data, COOKIE_SESSION_ID_KEY, COOKIES
-
+from app.core.database import get_db
+from app.api.schemas.user import UserCreate, UserRead
+from sqlalchemy import select
+from app.models.user import User
+from app.core.security import hash_password, verify_password
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-security = HTTPBasic()
+#security = HTTPBasic()
+
+
+
+@router.post("/register", response_model=UserRead, status_code=201)
+def register_user(
+    user: UserCreate,
+    db: Session = Depends(get_db)
+): 
+    if db.scalar(select(User).where(User.email == user.email)):
+        raise HTTPException(
+           status_code=status.HTTP_409_CONFLICT,
+           detail="Пользователь с таким email уже существует" 
+        )
+    if db.scalar(select(User).where(User.username == user.username)):
+            raise HTTPException(
+               status_code=status.HTTP_409_CONFLICT,
+               detail="Пользователь с таким никнеймом уже существует" 
+            )
+    hashed_password = hash_password(user.password)
+    new_user = User(
+        username=user.username,
+        email=user.email,
+        password_hash=hashed_password
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    
+    return new_user
+
+
+    
+
+
+'''
 
 @router.get("/basic-auth/")
 def basic_auth_credentials(
@@ -83,3 +118,4 @@ def demo_auth_check_cookie(
         "message": f"Bye, {username}!"
     }
 
+'''

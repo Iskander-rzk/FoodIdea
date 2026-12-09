@@ -1,10 +1,11 @@
 from pwdlib import PasswordHash
-from api.schemas.user import UserCreate, password
-
 
 
 password_hash = PasswordHash.recommended()
 
-hashed = password_hash.hash(password)
+def hash_password(password: str) -> str:
+    return password_hash.hash(password)
 
-is_valid = password_hash.verify(password, hashed)
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return password_hash.verify(password, password_hash)

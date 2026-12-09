@@ -8,6 +8,6 @@ class UserCreate(BaseModel):
 class UserRead(BaseModel):
     id: int 
     username: str
-    email: str
+    email: EmailStr
 
     model_config = ConfigDict(from_attributes=True)
