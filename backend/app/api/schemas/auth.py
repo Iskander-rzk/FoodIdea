@@ -7,6 +7,16 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 security = HTTPBasic()
 
+
+
+
+
+
+
+
+
+
+'''
 usernames_to_passwords = {
     "admin": "admin",
     "john pork": " pork"
@@ -67,3 +77,5 @@ def get_session_data(
             detail="not authenticated"
         )
     return COOKIES[session_id]
+
+    '''
