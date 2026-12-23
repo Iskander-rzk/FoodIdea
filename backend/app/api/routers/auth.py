@@ -1,15 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
+from app.core.config import settings
 from app.core.database import get_db
 from app.api.schemas.user import UserCreate, UserLogin, UserRead, TokenResponse
 from sqlalchemy import select
-from app.models.user import User
-from app.core.security import hash_password, verify_password, create_access_token
+from app.models.user import User, RefreshToken
+from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token, hash_refresh_token
 from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timedelta, timezone
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
 
 
 
@@ -60,9 +60,24 @@ def login_user(
 ): 
     db_user = db.scalar(select(User).where(User.email == user.email))
     if db_user and verify_password(user.password, db_user.password_hash):
-            token = create_access_token(db_user.id)
+            access_token = create_access_token(db_user.id)
+            refresh_token = create_refresh_token()
+            hashed_token = hash_refresh_token(refresh_token)
+            expire = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
+            new_refresh_token = RefreshToken(
+                 user_id=db_user.id,
+                 token_hash=hashed_token,
+                 expires_at=expire
+            )
+            db.add(new_refresh_token)
+            try:
+                 db.commit()
+            except IntegrityError as exc:
+                db.rollback()
+                
             return {
-                "access_token": token,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
                 "token_type": "bearer"
             }
       

@@ -4,6 +4,7 @@ from app.api.routers.health import router as health_router
 from app.api.routers.recipes import router as recipes_router
 from app.api.routers.auth import router as auth_router
 from app.core.database import Base, engine
+from app.api.routers.users import router as users_router
 
 app = FastAPI(
     title="FoodIdea API",
@@ -13,5 +14,6 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(recipes_router)
 app.include_router(auth_router)
+app.include_router(users_router)
 
 Base.metadata.create_all(engine)

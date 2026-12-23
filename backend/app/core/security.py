@@ -1,7 +1,10 @@
 from pwdlib import PasswordHash
 import jwt
+import secrets
+import hashlib
 from datetime import datetime, timezone, timedelta
 from app.core.config import settings
+import secrets
 
 
 
@@ -24,3 +27,12 @@ def create_access_token(user_id: int, expires_delta: timedelta | None = None) ->
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return encoded_jwt
+
+
+def create_refresh_token() -> str:
+    return secrets.token_hex(32)
+
+def hash_refresh_token(token: str) -> str:
+    token = token.encode("utf-8")
+    hashed_token = hashlib.sha256(token).hexdigest()
+    return hashed_token
