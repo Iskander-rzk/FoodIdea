@@ -25,13 +25,16 @@ public:
     bool offline() const { return access.isEmpty(); }
     Q_INVOKABLE void authenticate(bool signup, QString nickname, QString email, QString password);
     Q_INVOKABLE void logout();
+    Q_INVOKABLE void requestNutrition(QString method, QJsonObject data);
 signals:
+    void nutritionResult(QString method, int status, QJsonObject data);
     void busyChanged();
     void profileChanged();
     void failed(QString message, bool registered);
 private:
     using Callback = std::function<void(int,QJsonObject)>;
-    void send(QString path, QJsonObject body, Callback done);
+    void send(QString path, QJsonObject body, Callback done, QByteArray method = {});
+    quint64 sessionEpoch = 0;
     void login(QJsonObject credentials, bool registered);
     void finish(QString error = {}, bool registered = false);
     QNetworkAccessManager network;

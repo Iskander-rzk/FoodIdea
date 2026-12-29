@@ -995,7 +995,14 @@ Item {
                         onClicked: accountDialog.open()
                     }
                 }
+                NutritionProfile {
+                    Layout.fillWidth: true
+                    visible: apiClient.state !== "guest"
+                    api: apiClient
+                    controller: foodController
+                }
                 Rectangle {
+                    visible: apiClient.state === "guest"
                     Layout.fillWidth: true
                     implicitHeight: goalsContent.implicitHeight + 30
                     radius: 20

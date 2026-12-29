@@ -246,4 +246,3 @@ QStringList DatabaseManager::loadUserProducts() const
     QSettings settings("FoodIdea", "Planner-"+scope);
     return settings.value("User/Products").toStringList();
 }
-

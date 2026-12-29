@@ -79,7 +79,7 @@ void ApiClient::login(QJsonObject credentials, bool registered)
     });
 }
 
-void ApiClient::send(QString path, QJsonObject body, Callback done)
+void ApiClient::send(QString path, QJsonObject body, Callback done, QByteArray method)
 {
     bool local = base.host()=="127.0.0.1" || base.host()=="localhost";
     if (!base.isValid() || base.host().isEmpty() ||
@@ -89,11 +89,18 @@ void ApiClient::send(QString path, QJsonObject body, Callback done)
     url.setPath(path);
     QNetworkRequest req(url);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-    const bool get = path=="/users/me";
-    if (get) req.setRawHeader("Authorization", QByteArray("Bearer ")+access.toUtf8());
-    else req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
-    auto *reply = get ? network.get(req)
-        : network.post(req,QJsonDocument(body).toJson(QJsonDocument::Compact));
+    if (method.isEmpty()) method = path == "/users/me" ? "GET" : "POST";
+    if (path == "/users/me" || path == "/users/me/profile")
+        req.setRawHeader("Authorization", QByteArray("Bearer ") + access.toUtf8());
+    QNetworkReply *reply = nullptr;
+    if (method == "GET") reply = network.get(req);
+    else if (method == "DELETE") reply = network.deleteResource(req);
+    else {
+        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        reply = method == "PATCH" ? network.sendCustomRequest(req, "PATCH", payload)
+                                  : network.post(req, payload);
+    }
     QTimer::singleShot(15000,reply,[reply]{ if(reply->isRunning()) reply->abort(); });
     connect(reply,&QNetworkReply::finished,this,[reply,done]{
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -175,6 +182,7 @@ void ApiClient::renew()
 
 void ApiClient::reset()
 {
+    ++sessionEpoch;
     timer.stop();
     if (account!="guest") {
         QSettings().remove(slotKey);
@@ -187,6 +195,26 @@ void ApiClient::reset()
     saved=false;
     mode="signedOut";
     emit profileChanged();
+}
+
+void ApiClient::requestNutrition(QString method, QJsonObject data)
+{
+    if (mode != "online" || access.isEmpty() ||
+        (method != "GET" && method != "POST" && method != "PATCH" && method != "DELETE")) {
+        emit nutritionResult(method, 0, {});
+        return;
+    }
+    const auto epoch = sessionEpoch;
+    send("/users/me/profile", data, [this, epoch, method](int status, QJsonObject json) {
+        if (epoch != sessionEpoch) return;
+        if (status >= 200 && status < 300 && method != "DELETE" &&
+            (json.value("user_id").toInt() <= 0 ||
+             serverKey + "-" + QString::number(json.value("user_id").toInt()) != account)) {
+            emit nutritionResult(method, 0, {});
+            return;
+        }
+        emit nutritionResult(method, status, json);
+    }, method.toLatin1());
 }
 
 void ApiClient::logout()
