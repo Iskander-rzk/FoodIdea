@@ -1,3 +1,4 @@
+#include "apiclient.h"
 #include "foodcontroller.h"
 
 #include <QGuiApplication>
@@ -12,9 +13,11 @@ int main(int argc, char *argv[])
     app.setOrganizationName("MealApp");
 
     FoodController controller;
+    ApiClient api;
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("foodController", &controller);
+    engine.rootContext()->setContextProperty("apiClient", &api);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 
     if (engine.rootObjects().isEmpty())
@@ -22,3 +25,4 @@ int main(int argc, char *argv[])
 
     return app.exec();
 }
+

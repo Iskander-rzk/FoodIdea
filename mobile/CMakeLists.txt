@@ -1,12 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
 project(FoodIdeaMobile VERSION 1.0 LANGUAGES CXX)
 
-find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick Qml QuickControls2)
+find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick Qml QuickControls2 Network)
 qt_standard_project_setup(REQUIRES 6.12)
 set(CMAKE_AUTORCC ON)
 
 qt_add_executable(FoodIdeaMobile
     main.cpp
+    apiclient.cpp apiclient.h
     foodcontroller.cpp foodcontroller.h
     dish.cpp dish.h
     databasemanager.cpp databasemanager.h
@@ -14,7 +15,7 @@ qt_add_executable(FoodIdeaMobile
 )
 
 target_compile_features(FoodIdeaMobile PRIVATE cxx_std_17)
-target_link_libraries(FoodIdeaMobile PRIVATE Qt6::Quick Qt6::Qml Qt6::QuickControls2)
+target_link_libraries(FoodIdeaMobile PRIVATE Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::Network)
 
 if(ANDROID)
     set_target_properties(FoodIdeaMobile PROPERTIES
@@ -27,3 +28,4 @@ if(ANDROID)
         QT_QML_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/qml"
     )
 endif()
+

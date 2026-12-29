@@ -245,3 +245,4 @@ QStringList DatabaseManager::loadUserProducts() const
     QSettings settings("MealApp", "Planner");
     return settings.value("User/Products").toStringList();
 }
+

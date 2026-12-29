@@ -462,7 +462,14 @@ ApplicationWindow {
         onOpened: toastTimer.restart()
     }
 
+    AuthPage {
+        anchors.fill: parent
+        visible: !window.hasProfile
+        z: 10
+    }
+    readonly property bool hasProfile: apiClient.username.length > 0
     StackLayout {
+        visible: window.hasProfile
         anchors.top: header.bottom
         anchors.bottom: bottomBar.top
         anchors.left: parent.left
@@ -590,6 +597,7 @@ ApplicationWindow {
             spacing: 0
 
             ToolBar {
+        visible: window.hasProfile
                 Layout.fillWidth: true
                 Layout.preferredHeight: 112
                 background: Rectangle { color: "#F5F6F0" }
@@ -678,6 +686,7 @@ ApplicationWindow {
             spacing: 0
 
             ToolBar {
+        visible: window.hasProfile
                 Layout.fillWidth: true
                 RowLayout {
                     anchors.fill: parent
@@ -969,6 +978,44 @@ ApplicationWindow {
                 }
                 Rectangle {
                     Layout.fillWidth: true
+                    implicitHeight: 90
+                    color: "white"
+                    radius: 20
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 14
+                        Image {
+                            source: "rabbit.png"
+                            Layout.preferredWidth: 62
+                            Layout.preferredHeight: 62
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Label {
+                                Layout.fillWidth: true
+                                text: apiClient.username
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.bold: true
+                                font.pixelSize: 19
+                                color: "#20352A"
+                            }
+                            Label {
+                                text: "Настройки  ›"
+                                color: "#68776C"
+                                font.pixelSize: 14
+                            }
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: accountDialog.open()
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
                     implicitHeight: goalsContent.implicitHeight + 30
                     radius: 20
                     color: "#FFFFFF"
@@ -1150,6 +1197,7 @@ ApplicationWindow {
     }
 
     ToolBar {
+        visible: window.hasProfile
         id: header
         anchors.top: parent.top
         anchors.left: parent.left
@@ -1195,6 +1243,7 @@ ApplicationWindow {
     }
 
     TabBar {
+        visible: window.hasProfile
         id: bottomBar
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1278,6 +1327,39 @@ ApplicationWindow {
                 radius: 13
                 anchors.fill: parent
                 anchors.margins: 5
+            }
+        }
+    }
+
+    Dialog {
+        id: accountDialog
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(window.width - 32, 370)
+        title: "Настройки профиля"
+        standardButtons: Dialog.Close
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                text: apiClient.username
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                font.bold: true
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: apiClient.offline
+                text: "Локальный профиль. Для подключения к серверу войдите снова."
+                wrapMode: Text.Wrap
+            }
+            Button {
+                Layout.fillWidth: true
+                text: "Выйти из аккаунта"
+                onClicked: {
+                    accountDialog.close()
+                    bottomBar.currentIndex = 0
+                    apiClient.logout()
+                }
             }
         }
     }

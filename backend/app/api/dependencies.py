@@ -21,7 +21,12 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        decode_token = jwt.decode(credentials.credentials, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        decode_token = jwt.decode(
+            credentials.credentials, 
+            settings.jwt_secret_key, 
+            algorithms=[settings.jwt_algorithm],
+            options={"require":["sub", 'exp']}
+            )
         if decode_token.get("sub") is None or decode_token.get("exp") is None:
             raise credentials_exception
         id = int(decode_token.get("sub"))

@@ -1,9 +1,10 @@
 from fastapi import FastAPI
 
+from app.core.database import Base, engine
+
 from app.api.routers.health import router as health_router
 from app.api.routers.recipes import router as recipes_router
 from app.api.routers.auth import router as auth_router
-from app.core.database import Base, engine
 from app.api.routers.users import router as users_router
 
 app = FastAPI(

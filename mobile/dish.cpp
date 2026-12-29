@@ -39,3 +39,4 @@ QString Dish::getTypeString() const
     default:        return "Неизвестно";
     }
 }
+

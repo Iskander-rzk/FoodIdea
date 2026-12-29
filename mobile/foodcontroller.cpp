@@ -606,3 +606,4 @@ Dish FoodController::selectDish(Dish::MealType type, const QSet<int> &avoid, int
     }
     return candidates.last();
 }
+
