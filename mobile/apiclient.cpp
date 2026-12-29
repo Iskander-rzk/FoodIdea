@@ -4,13 +4,18 @@
 #include <QNetworkReply>
 #include <QSettings>
 #include <QTimer>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include "vault.h"
 
 ApiClient::ApiClient(QObject *parent)
     : QObject(parent), base(qEnvironmentVariable("FOODIDEA_API_URL",
                             QStringLiteral("http://127.0.0.1:8000")))
 {
-    // Only the local display name survives a restart. It grants no API access.
-    name = QSettings().value("LocalProfile/name").toString();
+    serverKey = QCryptographicHash::hash(base.toEncoded(), QCryptographicHash::Sha256).toHex();
+    slotKey = "Session/" + serverKey;
+    timer.setSingleShot(true);
+    connect(&timer,&QTimer::timeout,this,&ApiClient::renew);
 }
 
 void ApiClient::finish(QString error, bool registered)
@@ -22,7 +27,7 @@ void ApiClient::finish(QString error, bool registered)
 
 void ApiClient::authenticate(bool signup, QString nickname, QString email, QString password)
 {
-    if (pending) return;
+    if (pending || mode!="signedOut") return;
     nickname = nickname.trimmed();
     email = email.trimmed();
     if (signup && (nickname.toUcs4().size() < 3 || nickname.toUcs4().size() > 50))
@@ -47,7 +52,7 @@ void ApiClient::login(QJsonObject credentials, bool registered)
 {
     send("/auth/login",credentials,[this,registered](int code,QJsonObject json){
         const auto token = json["access_token"].toString();
-        if (code != 200 || token.isEmpty()) {
+        if (code != 200 || token.isEmpty() || json["refresh_token"].toString().size()!=64) {
             if (registered) return finish(tr("Аккаунт создан. Выполните вход."),true);
             if (code == 401) return finish(tr("Неверная почта или пароль."));
             if (code == 422) return finish(tr("Проверьте формат почты и пароль."));
@@ -57,29 +62,21 @@ void ApiClient::login(QJsonObject credentials, bool registered)
         refresh = json["refresh_token"].toString();
         send("/users/me",{},[this,registered](int status,QJsonObject profile){
             const auto user = profile["username"].toString();
-            if (status != 200 || user.isEmpty()) {
+            if (status != 200 || user.isEmpty() || profile["id"].toInt()<=0) {
+                send("/auth/logout",{{"refresh_token",refresh}},[](int,QJsonObject){});
                 access.clear();
                 refresh.clear();
                 return finish(tr("Не удалось загрузить профиль. Попробуйте войти ещё раз."),registered);
             }
             name = user;
-            QSettings().setValue("LocalProfile/name",name);
+            account = serverKey + "-" + QString::number(profile["id"].toInt());
+            mode = "online";
+            persist();
+            schedule();
             emit profileChanged();
             finish();
         });
     });
-}
-
-void ApiClient::logout()
-{
-    if (pending) return;
-    if (!refresh.isEmpty())
-        send("/auth/logout",{{"refresh_token",refresh}},[](int,QJsonObject){});
-    access.clear();
-    refresh.clear();
-    name.clear();
-    QSettings().remove("LocalProfile/name");
-    emit profileChanged();
 }
 
 void ApiClient::send(QString path, QJsonObject body, Callback done)
@@ -104,4 +101,104 @@ void ApiClient::send(QString path, QJsonObject body, Callback done)
         reply->deleteLater();
         done(status,json);
     });
+}
+
+void ApiClient::guest()
+{
+    if (pending || mode!="signedOut") return;
+    account="guest";
+    name=tr("Гость");
+    mode="guest";
+    emit profileChanged();
+}
+
+void ApiClient::persist()
+{
+    QJsonObject data{{"name",name},{"account",account},{"refresh",refresh}};
+    saved = Vault::save(serverKey, QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact)));
+    QSettings().setValue(slotKey,saved);
+}
+
+void ApiClient::restore()
+{
+    if (!QSettings().value(slotKey,false).toBool()) return;
+    const auto data=QJsonDocument::fromJson(Vault::load(serverKey).toUtf8()).object();
+    if (data["refresh"].toString().size()!=64 ||
+        !data["account"].toString().startsWith(serverKey+"-")) return;
+    name=data["name"].toString();
+    account=data["account"].toString();
+    refresh=data["refresh"].toString();
+    saved=true;
+    mode="loading";
+    emit profileChanged();
+    renew();
+}
+
+void ApiClient::schedule()
+{
+    // exp is a scheduling hint only. The API validates the signature.
+    auto payload=QByteArray::fromBase64(access.section('.',1,1).toUtf8(), QByteArray::Base64UrlEncoding);
+    auto expires=QJsonDocument::fromJson(payload).object()["exp"].toInteger();
+    auto remaining=expires-QDateTime::currentSecsSinceEpoch();
+    timer.start(int(qBound<qint64>(1LL, remaining>120 ? remaining-60 : remaining/2, 86400LL))*1000);
+}
+
+void ApiClient::renew()
+{
+    if (pending || refresh.isEmpty()) return;
+    timer.stop();
+    pending=true;
+    emit busyChanged();
+    send("/auth/refresh",{{"refresh_token",refresh}},[this](int code,QJsonObject json){
+        if (code==401 || code==403 || code==422) {
+            reset();
+            finish();
+            return;
+        }
+        auto next=json["refresh_token"].toString();
+        auto jwt=json["access_token"].toString();
+        if (code!=200 || next.size()!=64 || jwt.isEmpty()) {
+            access.clear();
+            mode="offline";
+            timer.start(60000);
+        } else {
+            access=jwt;
+            refresh=next;
+            mode="online";
+            persist();
+            schedule();
+        }
+        emit profileChanged();
+        finish();
+    });
+}
+
+void ApiClient::reset()
+{
+    timer.stop();
+    if (account!="guest") {
+        QSettings().remove(slotKey);
+        Vault::remove(serverKey);
+    }
+    access.clear();
+    refresh.clear();
+    account.clear();
+    name.clear();
+    saved=false;
+    mode="signedOut";
+    emit profileChanged();
+}
+
+void ApiClient::logout()
+{
+    if (pending) return;
+    auto old=refresh;
+    reset();
+    if (!old.isEmpty()) {
+        pending=true;
+        emit busyChanged();
+        send("/auth/logout",{{"refresh_token",old}},[this](int code,QJsonObject){
+            finish(code==204 ? QString() : tr("Вы вышли на устройстве. Сервер не подтвердил отзыв сессии."));
+        });
+    }
 }

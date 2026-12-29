@@ -1,3 +1,4 @@
+#include "allergens.h"
 #include "foodcontroller.h"
 
 #include <QSet>
@@ -26,7 +27,7 @@ FoodController::FoodController(QObject *parent)
     , m_products(m_db.loadUserProducts())
     , m_previousIds(m_db.loadPreviousDishes())
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+m_db.scope);
     m_excludedNames = settings.value("Preferences/ExcludedNames").toStringList();
     const QVariantList flags = settings.value("Preferences/ExcludedAllergy").toList();
     for (int i = 0; i < m_excludedNames.size(); ++i)
@@ -120,7 +121,7 @@ void FoodController::rememberChoice(Dish::MealType type, int id)
     recent.prepend(id);
     while (recent.size() > 3)
         recent.removeLast();
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+m_db.scope);
     QVariantList values;
     for (int value : recent)
         values.append(value);
@@ -224,7 +225,7 @@ void FoodController::addProduct(const QString &product)
     }
 
     for (const QString &excluded : m_excludedNames) {
-        if (productMatches(value, excluded)) {
+        if (Ingredients::matches(excluded, value)) {
             emit messageChanged("Этот продукт находится в исключениях");
             return;
         }
@@ -360,7 +361,7 @@ Dish FoodController::dishById(int id) const
 // User preferences and derived daily nutrition data.
 void FoodController::saveExtras() const
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+m_db.scope);
     settings.setValue("Preferences/ExcludedNames", m_excludedNames);
     QVariantList flags;
     for (bool item : m_excludedAllergy) flags.append(item);
@@ -378,9 +379,11 @@ void FoodController::saveExtras() const
 
 bool FoodController::dishExcluded(const Dish &dish) const
 {
-    for (const QString &ingredient : dish.getIngredients())
-        for (const QString &excluded : m_excludedNames)
-            if (productMatches(excluded, ingredient)) return true;
+    if (m_excludedAllergy.contains(true) &&
+        (dish.getId()>=m_db.firstCustomId || dish.getIngredients().isEmpty())) return true;
+    for (const auto &ingredient : dish.getIngredients())
+        for (int i=0; i<m_excludedNames.size(); ++i)
+            if (Ingredients::matches(m_excludedNames.at(i),ingredient,m_excludedAllergy.value(i))) return true;
     return false;
 }
 
@@ -406,19 +409,27 @@ void FoodController::addExcludedProduct(const QString &name, bool allergy)
 {
     const QString value = name.trimmed();
     if (value.isEmpty()) return;
-    for (const QString &existing : m_excludedNames)
-        if (normalize(existing) == normalize(value)) {
+    for (int i=0; i<m_excludedNames.size(); ++i)
+        if (normalize(m_excludedNames.at(i)) == normalize(value)) {
+            if (allergy && !m_excludedAllergy.at(i)) {
+                m_excludedAllergy[i]=true;
+                saveExtras();
+                generateDay();
+                emit messageChanged("Ограничение обновлено до аллергии");
+                return;
+            }
             emit messageChanged("Продукт уже исключён");
             return;
         }
     m_excludedNames.append(value);
     m_excludedAllergy.append(allergy);
     for (int i = m_products.size()-1; i >= 0; --i)
-        if (productMatches(value, m_products.at(i))) m_products.removeAt(i);
+        if (Ingredients::matches(value, m_products.at(i))) m_products.removeAt(i);
     m_db.saveUserProducts(m_products);
     saveExtras();
     generateDay();
-    emit messageChanged("Исключение сохранено — меню обновлено");
+    emit messageChanged(allergy && Ingredients::key(value).startsWith("unknown:")
+        ? "Аллерген не распознан. Подбор приостановлен." : "Исключение сохранено — меню обновлено");
 }
 
 void FoodController::removeExcludedProduct(int index)

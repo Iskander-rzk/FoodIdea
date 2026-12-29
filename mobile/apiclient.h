@@ -2,15 +2,24 @@
 #include <QNetworkAccessManager>
 #include <QJsonObject>
 #include <QUrl>
+#include <QTimer>
 #include <functional>
 
 class ApiClient : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString state READ state NOTIFY profileChanged)
+    Q_PROPERTY(bool remembered READ remembered NOTIFY profileChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString username READ username NOTIFY profileChanged)
     Q_PROPERTY(bool offline READ offline NOTIFY profileChanged)
 public:
     explicit ApiClient(QObject *parent = nullptr);
+    QString state() const { return mode; }
+    QString scope() const { return account; }
+    bool remembered() const { return saved; }
+    Q_INVOKABLE void guest();
+    void restore();
+    Q_INVOKABLE void renew();
     bool busy() const { return pending; }
     QString username() const { return name; }
     bool offline() const { return access.isEmpty(); }
@@ -28,5 +37,11 @@ private:
     QNetworkAccessManager network;
     QUrl base;
     QString name,access,refresh;
+    QString mode="signedOut", account, serverKey, slotKey;
+    bool saved=false;
+    QTimer timer;
+    void persist();
+    void schedule();
+    void reset();
     bool pending = false;
 };

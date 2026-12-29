@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/qml">
         <file alias="Main.qml">qml/Main.qml</file>
+        <file alias="ProfileContent.qml">qml/ProfileContent.qml</file>
         <file alias="AuthPage.qml">qml/AuthPage.qml</file>
         <file alias="rabbit.png">qml/rabbit.png</file>
         <file alias="MealCard.qml">qml/MealCard.qml</file>

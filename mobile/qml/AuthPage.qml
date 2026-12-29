@@ -149,6 +149,27 @@ Rectangle {
                     warning.text = ""
                 }
             }
+            Button {
+                Layout.fillWidth: true
+                enabled: !apiClient.busy
+                implicitHeight: 48
+                background: Rectangle { radius: 16; color: parent.down ? "#CEDFCE" : "#E4EEE3" }
+                contentItem: Text {
+                    text: "Продолжить без аккаунта"
+                    color: "#2C583A"
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                onClicked: apiClient.guest()
+            }
+            Label {
+                Layout.fillWidth: true
+                text: "Данные гостя остаются на устройстве и доступны всем, кто выберет этот режим."
+                wrapMode: Text.Wrap
+                color: "#55685B"
+                font.pixelSize: 12
+            }
         }
     }
 }

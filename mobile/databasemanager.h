@@ -10,6 +10,9 @@ class DatabaseManager
 {
 public:
     static DatabaseManager &instance();
+    int firstCustomId=1;
+    QString scope = "signedOut";
+    void switchTo(const QString &key) { scope=key; initializeData(); }
 
     QList<Dish> getAllDishes() const;
     Dish getBestDishForType(Dish::MealType type,

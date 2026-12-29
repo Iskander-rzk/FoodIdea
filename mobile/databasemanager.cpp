@@ -74,6 +74,7 @@ void DatabaseManager::initializeData()
                      "1. 150 г творога + 1 ч.л. мёда",
                      200, 22.0, 5.0, 18.0, {"творог 5%", "мёд"});
 
+    firstCustomId=m_nextId;
     loadCustomDishes();
 }
 
@@ -152,7 +153,7 @@ bool DatabaseManager::addDish(const Dish &dish)
 
 void DatabaseManager::loadCustomDishes()
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     const int size = settings.beginReadArray("CustomDishes");
 
     for (int i = 0; i < size; ++i) {
@@ -183,7 +184,7 @@ void DatabaseManager::loadCustomDishes()
 
 void DatabaseManager::saveCustomDishes() const
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     settings.beginWriteArray("CustomDishes");
 
     int index = 0;
@@ -209,7 +210,7 @@ void DatabaseManager::saveCustomDishes() const
 
 void DatabaseManager::savePreviousDishes(const QMap<Dish::MealType, int> &previousIds)
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     settings.beginGroup("Previous");
     settings.remove("");
     for (auto it = previousIds.cbegin(); it != previousIds.cend(); ++it)
@@ -220,7 +221,7 @@ void DatabaseManager::savePreviousDishes(const QMap<Dish::MealType, int> &previo
 QMap<Dish::MealType, int> DatabaseManager::loadPreviousDishes() const
 {
     QMap<Dish::MealType, int> result;
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     settings.beginGroup("Previous");
 
     for (const QString &key : settings.childKeys()) {
@@ -236,13 +237,13 @@ QMap<Dish::MealType, int> DatabaseManager::loadPreviousDishes() const
 
 void DatabaseManager::saveUserProducts(const QStringList &products)
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     settings.setValue("User/Products", products);
 }
 
 QStringList DatabaseManager::loadUserProducts() const
 {
-    QSettings settings("MealApp", "Planner");
+    QSettings settings("FoodIdea", "Planner-"+scope);
     return settings.value("User/Products").toStringList();
 }
 
